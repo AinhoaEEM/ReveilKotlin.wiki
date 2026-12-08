@@ -28,3 +28,6 @@ On aurait 3 pages
 > Une page d'accueil avec les alarmes programmées
 > Une page où l'utilisateur programme une nouvelle alarme avec l'heure, le ou les jour(s), la sonnerie et le niveau de difficulté du jeu ainsi que le thème
 > La page du jeu à gagner lorsque l'alarme est actionnée
+
+
+Dès le moment où le réveil s'enclenche on veut( que le jeu de mots cachés ) qu'il vibre comme un réveil et s'agrandissent petit à petit 
