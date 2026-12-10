@@ -1,0 +1,231 @@
+# 4. Fichier DialogueAlarme.kt
+
+## Objectif
+
+Ce fichier permet de construire le formulaire de création et de modification d'une alarme avec Compose.
+
+L'utilisateur peut choisir l'heure, les jours, la sonnerie, la difficulté et le thème du jeu.
+
+## L'annotation @Composable
+
+```kotlin
+@Composable
+fun DialogueAlarme(...) {
+    ...
+}
+```
+
+Cette annotation indique qu'une fonction participe à la construction de l'interface graphique.
+
+Compose utilise une approche déclarative : l'affichage dépend de l'état des données.
+
+## La fonction Pastille()
+
+Cette fonction crée un composant graphique réutilisable pour les jours et les niveaux de difficulté.
+
+```kotlin
+.background(
+    if (selectionnee) Jaune
+    else Color(0xFFF0EFF8),
+    RoundedCornerShape(16.dp)
+)
+.clickable(onClick = onClick)
+```
+
+La pastille devient jaune lorsqu'elle est sélectionnée et grise sinon.
+
+`Modifier` permet de personnaliser l'apparence et le comportement du composant.
+
+```kotlin
+onClick: () -> Unit
+```
+
+Il s'agit d'une fonction de rappel qui est exécutée lors d'un clic.
+
+## La fonction ListeDeroulante()
+
+Cette fonction crée un menu permettant de choisir une sonnerie ou un thème.
+
+```kotlin
+var ouvert by remember {
+    mutableStateOf(false)
+}
+```
+
+- `remember` conserve la valeur entre les recompositions.
+- `mutableStateOf` crée un état observable.
+- `by` simplifie l'accès à la valeur.
+
+```kotlin
+DropdownMenu(
+    expanded = ouvert,
+    onDismissRequest = { ouvert = false }
+)
+```
+
+Le menu s'affiche lorsque ouvert vaut true et se ferme lorsque cette variable vaut false.
+
+## La fonction DialogueAlarme()
+
+C'est la fonction principale du fichier.
+
+Elle reçoit une alarme de départ et plusieurs callbacks :
+
+| Paramètre | Rôle |
+|---|---|
+| alarmeDeDepart | Initialiser le formulaire |
+| onValider | Transmettre l'alarme configurée |
+| onAnnuler | Annuler les modifications |
+| demarrerApercu | Écouter une sonnerie |
+| arreterApercu | Arrêter l'écoute |
+| erreurSauvegarde | Afficher une erreur |
+
+## La gestion des états
+
+```kotlin
+var niveau by remember {
+    mutableStateOf(alarmeDeDepart.niveau)
+}
+```
+
+Chaque champ du formulaire possède son propre état.
+
+Lorsque l'utilisateur modifie une valeur, Compose peut actualiser automatiquement l'affichage.
+
+Ce mécanisme est appelé la recomposition.
+
+## La validation de l'heure
+
+```kotlin
+val h = heureTexte.toIntOrNull()
+val m = minuteTexte.toIntOrNull()
+
+val heureValide =
+    h != null && h in 0..23 &&
+    m != null && m in 0..59
+```
+
+`toIntOrNull()` transforme une chaîne en entier ou retourne null si la conversion est impossible.
+
+```kotlin
+val formulaireValide =
+    heureValide && jours.isNotEmpty()
+```
+
+Le formulaire est valide uniquement si l'heure est correcte et si au moins un jour est sélectionné.
+
+### Filtrage de la saisie
+
+```kotlin
+onValueChange = {
+    heureTexte = it.filter {
+        c -> c.isDigit()
+    }.take(2)
+}
+```
+
+Cette instruction accepte uniquement les chiffres et limite la saisie à deux caractères.
+
+## La sélection des jours
+
+```kotlin
+jours = if (jour in jours)
+    jours - jour
+else
+    jours + jour
+```
+
+Si le jour est déjà sélectionné, il est retiré. Sinon, il est ajouté.
+
+Le programme propose également des raccourcis pour sélectionner tous les jours, la semaine ou le week-end.
+
+## L'aperçu de la sonnerie
+
+```kotlin
+if (ecoute) {
+    arreterApercu()
+    ecoute = false
+} else {
+    demarrerApercu(sonnerie)
+    ecoute = true
+}
+```
+
+Cette condition permet d'alterner entre la lecture et l'arrêt de l'aperçu sonore.
+
+## La sélection de la difficulté et du thème
+
+```kotlin
+NiveauDifficulte.entries
+```
+
+La propriété `entries` permet de récupérer toutes les valeurs d'une énumération.
+
+```kotlin
+ThemeMotsCaches.entries.map { it.nom }
+```
+
+La fonction `map()` récupère les noms des thèmes pour les afficher dans le menu déroulant.
+
+## Le bouton Valider
+
+```kotlin
+enabled = formulaireValide
+```
+
+Le bouton est désactivé tant que les informations sont incorrectes.
+
+```kotlin
+val heure =
+    "${heureTexte.padStart(2, '0')}:${minuteTexte.padStart(2, '0')}"
+```
+
+La fonction `padStart()` permet de respecter le format HH:mm.
+
+Par exemple, 7:5 devient 07:05.
+
+```kotlin
+onValider(
+    alarmeDeDepart.copy(
+        heure = heure,
+        jours = formaterJours(jours),
+        sonnerie = sonnerie,
+        niveau = niveau,
+        theme = theme
+    )
+)
+```
+
+La fonction `copy()` crée une nouvelle version de l'alarme.
+
+Le callback `onValider()` transmet ensuite cette alarme au Main pour son enregistrement.
+
+## Les composants graphiques
+
+| Composant | Rôle |
+|---|---|
+| Column | Disposition verticale |
+| Row | Disposition horizontale |
+| Box | Conteneur graphique |
+| Spacer | Espacement |
+| AlertDialog | Boîte de dialogue |
+| OutlinedTextField | Champ de saisie |
+| DropdownMenu | Menu déroulant |
+| TextButton | Bouton textuel |
+
+## Notions importantes
+
+| Notion | Rôle |
+|---|---|
+| @Composable | Construire l'interface |
+| remember | Conserver un état |
+| mutableStateOf | Observer les changements |
+| Modifier | Personnaliser un composant |
+| Callback | Transmettre une action |
+| Recomposition | Actualiser l'affichage |
+| copy() | Créer une alarme modifiée |
+| State Hoisting | Confier la gestion d'un état au composant parent |
+
+## Résumé pour la soutenance
+
+Ce fichier permet à l'utilisateur de programmer ou de modifier une alarme. Nous utilisons Compose et des composants réutilisables pour construire le formulaire. Les états observables permettent d'actualiser automatiquement l'interface lorsque l'utilisateur modifie ses choix. Après vérification des informations, une nouvelle version de l'alarme est créée et transmise au Main pour être enregistrée.
