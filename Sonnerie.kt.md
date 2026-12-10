@@ -139,3 +139,38 @@ canal.noteOff(midi)</span></code></pre><p><span>Ces instructions constituent le 
 }</span></code></pre><p><span>Les instructions try, catch et finally permettent de gérer les exceptions et de libérer correctement les ressources.</span></p><ul><li><p><span>try : contient les instructions susceptibles de provoquer une erreur.</span></p></li><li><p><span>catch : permet d'intercepter et de traiter une exception.</span></p></li><li><p><span>finally : contient les instructions qui doivent être exécutées même lorsqu'une exception survient.</span></p></li></ul><pre><code><span>synthe.close()</span></code></pre><p><span>Cette instruction permet de fermer le synthétiseur et de libérer les ressources utilisées.</span></p><pre><code><span>println("Erreur sonnerie : ${e.message}")</span></code></pre><p><span>Cette instruction permet d'afficher le message d'erreur dans la console.</span></p><p><span>La syntaxe ${e.message} est appelée interpolation de chaîne de caractères. Elle permet d'insérer directement une valeur dans une chaîne de caractères.</span></p><pre><code><span>enCours = false</span></code></pre><p><span>En cas d'erreur, cette instruction indique que la lecture n'est plus en cours.</span></p><h2><span>15. Exemple de fonctionnement dans notre application</span></h2><p><span>Lorsque l'utilisateur programme une alarme :</span></p><ol start="1"><li><p><span>Il sélectionne une sonnerie dans l'interface graphique.</span></p></li><li><p><span>Lorsque l'heure programmée est atteinte, l'application appelle Sonnerie.demarrer().</span></p></li><li><p><span>Le programme recherche la sonnerie sélectionnée dans l'énumération TypeSonnerie.</span></p></li><li><p><span>La variable enCours passe à true.</span></p></li><li><p><span>Un thread séparé est créé pour jouer la</span></p></li></ol><!--EndFragment-->
 </body>
 </html>
+<html>
+<body>
+<!--StartFragment--><h1><span>1. Fichier Sonnerie.kt</span></h1><h2><span>Objectif</span></h2><p><span>Ce fichier permet de générer, de jouer et d'arrêter les différentes sonneries de l'application grâce au système MIDI de Java.</span></p><h2><span>Les fonctions importantes</span></h2><h3><span>note()</span></h3><pre><code><span>fun note(nom: String, octave: Int): Int =
+    NoteWithOctave(Note(nom), octave).noteId</span></code></pre><p><span>Transforme une note musicale et son octave en un identifiant numérique.</span></p><h3><span>accord()</span></h3><p><span>Cette fonction permet de construire un accord à partir d'une note principale.</span></p><pre><code><span>val ecarts = when (chord.type) {
+    "" -&gt; listOf(0, 4, 7)
+    "m" -&gt; listOf(0, 3, 7)
+    ...
+}
+
+return ecarts.map { racine + it }</span></code></pre><ul><li><p><code><span>when</span></code><span> permet de choisir les intervalles selon le type d'accord.</span></p></li><li><p><code><span>map</span></code><span> transforme chaque intervalle en une note.</span></p></li><li><p><code><span>it</span></code><span> représente l'élément actuellement parcouru.</span></p></li></ul><h3><span>gamme()</span></h3><pre><code><span>return tonalite.mode.degrees.map {
+    depart + it
+} + (depart + 12)</span></code></pre><p><span>Construit une gamme musicale à partir d'une tonalité et ajoute la dernière note à l'octave supérieure.</span></p><h2><span>L'énumération TypeSonnerie</span></h2><p><span>Chaque sonnerie possède :</span></p><ul><li><p><span>Un nom.</span></p></li><li><p><span>Un numéro d'instrument MIDI.</span></p></li><li><p><span>Une liste de notes.</span></p></li><li><p><span>Une durée pour chaque note.</span></p></li></ul><p><span>L'utilisation d'une </span><code><span>enum class</span></code><span> permet de centraliser toutes les sonneries disponibles.</span></p><h2><span>L'objet Sonnerie</span></h2><pre><code><span>object Sonnerie</span></code></pre><p><span>Le mot-clé </span><code><span>object</span></code><span> permet de créer une instance unique, appelée singleton.</span></p><p><span>Toute l'application utilise ainsi le même gestionnaire de sonnerie.</span></p><pre><code><span>@Volatile
+private var enCours = false</span></code></pre><p><code><span>@Volatile</span></code><span> permet aux différents threads de voir les changements de cette variable.</span></p><h3><span>demarrer()</span></h3><pre><code><span>val thread = Thread { jouer() }
+thread.isDaemon = true
+thread.start()</span></code></pre><p><span>Cette fonction lance la sonnerie dans un thread séparé pour éviter de bloquer l'interface graphique.</span></p><p><span>Un thread daemon n'empêche pas l'application de se terminer.</span></p><h3><span>arreter()</span></h3><pre><code><span>fun arreter() {
+    enCours = false
+}</span></code></pre><p><span>Demande l'arrêt de la boucle de lecture musicale.</span></p><h3><span>jouer()</span></h3><p><span>C'est la fonction principale de lecture sonore.</span></p><pre><code><span>while (enCours) {
+    ...
+    canal.noteOn(midi, 100)
+    Thread.sleep(type.dureeNoteMs.toLong())
+    canal.noteOff(midi)
+}</span></code></pre><ul><li><p><code><span>noteOn()</span></code><span> démarre une note.</span></p></li><li><p><code><span>100</span></code><span> représente sa vélocité MIDI.</span></p></li><li><p><code><span>Thread.sleep()</span></code><span> attend pendant la durée de la note.</span></p></li><li><p><code><span>noteOff()</span></code><span> arrête la note.</span></p></li><li><p><code><span>while</span></code><span> permet de répéter la sonnerie.</span></p></li></ul><p><span>Le bloc </span><code><span>try/catch/finally</span></code><span> permet de gérer les erreurs et de fermer le synthétiseur après utilisation.</span></p><h2><span>Notions importantes</span></h2>
+Notion | Rôle
+-- | --
+object | Créer une instance unique
+enum class | Définir les sonneries
+map() | Transformer une collection
+Thread | Exécuter le son séparément
+@Volatile | Assurer la visibilité entre threads
+MIDI | Jouer des notes musicales
+finally | Libérer les ressources
+
+<h2><span>Résumé pour la soutenance</span></h2><p><span>Ce fichier gère les différentes sonneries de notre application. Nous utilisons une bibliothèque de théorie musicale pour construire les notes, les accords et les gammes, puis MIDI pour les jouer. La sonnerie est exécutée dans un thread séparé afin de ne pas bloquer l'interface graphique. Elle se répète jusqu'à ce que le programme demande son arrêt.</span></p><!--EndFragment-->
+</body>
+</html>
