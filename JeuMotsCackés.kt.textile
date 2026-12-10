@@ -1,0 +1,226 @@
+# 3. Fichier MotsCaches.kt
+
+## Objectif
+
+Ce fichier contient la logique métier du jeu de mots cachés. Il permet de générer une grille aléatoire, de vérifier les mots sélectionnés et de déterminer la victoire.
+
+## L'énumération NiveauDifficulte
+
+Elle définit la taille de la grille et le nombre de mots souhaité.
+
+| Niveau | Grille | Mots |
+|---|---|---|
+| Facile | 6 × 6 | 2 |
+| Normal | 8 × 8 | 3 |
+| Difficile | 10 × 10 | 5 |
+| Extrême | 12 × 12 | 8 |
+
+## La fonction normaliserMot()
+
+```kotlin
+private fun normaliserMot(mot: String): String =
+    Normalizer.normalize(mot, Normalizer.Form.NFD)
+        .replace(Regex("\\p{M}+"), "")
+        .replace(Regex("\\s+"), "")
+        .uppercase(Locale.ROOT)
+```
+
+Cette fonction supprime les accents et les espaces, puis transforme les mots en majuscules.
+
+Exemples :
+
+- Éléphant devient ELEPHANT.
+- De Gaulle devient DEGAULLE.
+
+## L'énumération ThemeMotsCaches
+
+Elle contient les cinq thèmes disponibles : métiers, présidents, footballeurs, pays et animaux.
+
+```kotlin
+val vocabulaire = mots.map(::normaliserMot).distinct()
+```
+
+- `map()` normalise chaque mot.
+- `::` représente une référence vers une fonction.
+- `distinct()` supprime les doublons.
+
+## Les classes du jeu
+
+| Classe | Rôle |
+|---|---|
+| CaseGrille | Représenter une ligne et une colonne |
+| GrilleMotsCaches | Contenir les lettres et les mots recherchés |
+| PartieMotsCaches | Représenter la progression du joueur |
+
+```kotlin
+val motsTrouves: Map<String, List<CaseGrille>> =
+    emptyMap()
+```
+
+Cette Map associe chaque mot trouvé aux positions de ses lettres, notamment pour permettre leur coloration dans l'interface.
+
+## La fonction selectionner()
+
+C'est la fonction principale de vérification des actions du joueur.
+
+### 1. Calculer le déplacement
+
+```kotlin
+val differenceLigne = fin.ligne - debut.ligne
+val differenceColonne = fin.colonne - debut.colonne
+```
+
+Ces différences permettent de déterminer si la sélection est horizontale, verticale ou diagonale.
+
+### 2. Calculer la longueur et la direction
+
+```kotlin
+val longueur = maxOf(
+    abs(differenceLigne),
+    abs(differenceColonne)
+) + 1
+
+val pasLigne = differenceLigne.compareTo(0)
+val pasColonne = differenceColonne.compareTo(0)
+```
+
+- `abs()` calcule la valeur absolue.
+- `maxOf()` récupère la plus grande valeur.
+- `compareTo(0)` détermine le sens du déplacement : -1, 0 ou 1.
+- `+ 1` permet d'inclure la première case.
+
+### 3. Récupérer les lettres
+
+```kotlin
+val cases = (0 until longueur).map {
+    CaseGrille(
+        debut.ligne + it * pasLigne,
+        debut.colonne + it * pasColonne
+    )
+}
+```
+
+Cette instruction récupère toutes les cases situées entre les deux lettres sélectionnées.
+
+```kotlin
+val lettres = cases.map {
+    grille.lignes[it.ligne][it.colonne]
+}.joinToString("")
+```
+
+`joinToString("")` assemble les lettres pour reconstruire le mot.
+
+### 4. Vérifier le mot
+
+```kotlin
+val mot = grille.mots.firstOrNull {
+    it == lettres || it == lettres.reversed()
+} ?: return this
+```
+
+Le programme accepte les mots sélectionnés dans les deux sens.
+
+`reversed()` inverse les lettres.
+
+`return this` retourne la partie actuelle sans modification si le mot est incorrect.
+
+### 5. Mettre à jour la partie
+
+```kotlin
+return copy(
+    motsTrouves = motsTrouves + (mot to cases)
+)
+```
+
+Cette instruction crée une nouvelle partie contenant le mot trouvé.
+
+Ce principe d'immutabilité facilite la mise à jour des états dans Compose.
+
+## La fonction nouvellePartieMotsCaches()
+
+C'est la fonction principale de génération de la grille.
+
+### Sélection des mots
+
+```kotlin
+val admissibles = theme.vocabulaire.filter {
+    it.length <= taille
+}
+
+val mots = admissibles.shuffled()
+    .take(niveau.nombreMots)
+```
+
+- `filter()` conserve les mots qui rentrent dans la grille.
+- `shuffled()` mélange les mots.
+- `take()` sélectionne le nombre de mots souhaité.
+
+### Création de la grille
+
+```kotlin
+val cases = Array(taille) {
+    CharArray(taille)
+}
+```
+
+Crée un tableau à deux dimensions contenant des caractères.
+
+Les cases vides sont représentées par `'\u0000'`.
+
+### Placement des mots
+
+Le programme choisit aléatoirement une position et une direction parmi les huit directions possibles.
+
+Il effectue au maximum 100 tentatives par mot.
+
+```kotlin
+mot.indices.all { i ->
+    val lettre = cases[ligne + i * dl][colonne + i * dc]
+
+    lettre == '\u0000' || lettre == mot[i]
+}
+```
+
+La fonction `all()` vérifie que toutes les cases sont vides ou contiennent déjà la même lettre.
+
+Cela permet aux mots de se croiser sans s'effacer.
+
+Le programme vérifie également que le mot ne dépasse pas les limites de la grille.
+
+### Remplissage des cases vides
+
+```kotlin
+'A' + Random.nextInt(26)
+```
+
+Génère une lettre aléatoire entre A et Z.
+
+Les lettres des mots déjà placés sont conservées.
+
+## La condition de victoire
+
+```kotlin
+val victoire: Boolean
+    get() = motsTrouves.keys.containsAll(grille.mots)
+```
+
+La fonction `containsAll()` vérifie si tous les mots recherchés ont été trouvés.
+
+Si le résultat est true, le Main peut arrêter la sonnerie.
+
+## Notions importantes
+
+| Notion | Rôle |
+|---|---|
+| Random | Génération aléatoire |
+| Array | Création de la grille |
+| Map | Association des mots à leurs cases |
+| Set | Ensemble sans doublons |
+| compareTo() | Calcul de la direction |
+| all() | Vérification des cases |
+| copy() | Création d'une nouvelle partie |
+| containsAll() | Vérification de la victoire |
+
+## Résumé pour la soutenance
+
+Ce fichier génère une grille de mots cachés selon le thème et le niveau sélectionnés. Les mots sont placés aléatoirement dans huit directions possibles, puis les cases vides sont remplies avec des lettres aléatoires. Lorsque le joueur sélectionne deux cases, le programme reconstruit le mot et vérifie s'il est recherché. Une fois tous les mots trouvés, la partie est considérée comme gagnée.
