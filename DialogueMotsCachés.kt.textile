@@ -1,1 +1,356 @@
-s
+# 5. Fichier DialogueMotsCaches.kt
+
+## Objectif
+
+Ce fichier permet de construire l'interface graphique du jeu de mots cachés lorsque l'alarme se déclenche.
+
+Il permet de :
+
+- Afficher la grille de lettres.
+- Adapter la taille des cases à la fenêtre.
+- Gérer les sélections du joueur.
+- Colorer les mots trouvés.
+- Afficher la progression du joueur.
+- Signaler la victoire au Main.
+
+## La fonction DialogueMotsCaches()
+
+```kotlin
+@Composable
+fun DialogueMotsCaches(
+    heure: String,
+    partie: PartieMotsCaches,
+    onPartieChange: (PartieMotsCaches) -> Unit,
+    onVictoire: () -> Unit
+)
+```
+
+Cette fonction constitue le composant principal du fichier.
+
+| Paramètre | Rôle |
+|---|---|
+| heure | Heure de déclenchement de l'alarme |
+| partie | État actuel du jeu |
+| onPartieChange | Transmettre la partie mise à jour |
+| onVictoire | Signaler que le joueur a gagné |
+
+Les deux derniers paramètres sont des callbacks permettant de communiquer avec le Main.
+
+## La gestion des états
+
+```kotlin
+var premiereCase by remember {
+    mutableStateOf<CaseGrille?>(null)
+}
+
+var message by remember {
+    mutableStateOf("")
+}
+```
+
+- `premiereCase` mémorise la première case sélectionnée.
+- `message` contient le message de réussite ou d'erreur.
+- `remember` conserve les valeurs entre les recompositions.
+- `mutableStateOf` permet à Compose d'observer les changements.
+- `CaseGrille?` indique que la variable peut contenir une case ou null.
+
+Lorsque premiereCase vaut null, aucune première lettre n'est sélectionnée.
+
+## La récupération des cases trouvées
+
+```kotlin
+val casesTrouvees =
+    partie.motsTrouves.values.flatten().toSet()
+```
+
+Cette instruction permet de récupérer toutes les cases appartenant aux mots déjà trouvés.
+
+- `values` récupère les valeurs de la Map.
+- `flatten()` rassemble plusieurs listes en une seule liste.
+- `toSet()` transforme la liste en ensemble sans doublons.
+
+Par exemple :
+
+```text
+[[case1, case2], [case2, case3]]
+```
+
+Après flatten() et toSet() :
+
+```text
+[case1, case2, case3]
+```
+
+Cela permet de colorer les lettres trouvées, même lorsque plusieurs mots se croisent.
+
+## La gestion de la fenêtre
+
+```kotlin
+Dialog(
+    onDismissRequest = {},
+    properties = DialogProperties(
+        dismissOnBackPress = false,
+        dismissOnClickOutside = false
+    )
+)
+```
+
+Le composant Dialog permet d'afficher une fenêtre au-dessus de l'interface principale.
+
+- `onDismissRequest = {}` ne réalise aucune action lors d'une demande de fermeture.
+- `dismissOnBackPress = false` désactive la fermeture par l'action de retour.
+- `dismissOnClickOutside = false` empêche la fermeture en cliquant à l'extérieur.
+
+L'objectif est d'obliger l'utilisateur à terminer le jeu pour arrêter normalement l'alarme.
+
+## L'adaptation automatique de la grille – Très important
+
+```kotlin
+BoxWithConstraints(Modifier.fillMaxWidth()) {
+    val nombreCases = partie.grille.lignes.size
+
+    val tailleCase =
+        minOf(maxWidth / nombreCases, 42.dp)
+}
+```
+
+BoxWithConstraints permet de connaître l'espace disponible pour afficher un composant.
+
+- `maxWidth` représente la largeur maximale disponible.
+- `nombreCases` représente le nombre de colonnes de la grille carrée.
+- `minOf()` récupère la plus petite des deux valeurs.
+
+La taille d'une case est donc limitée à 42 dp et diminue lorsque la grille devient plus grande.
+
+Par exemple, pour une largeur disponible de 300 dp :
+
+| Niveau | Colonnes | Taille d'une case |
+|---|---|---|
+| Facile | 6 | 42 dp |
+| Normal | 8 | 37,5 dp |
+| Difficile | 10 | 30 dp |
+| Extrême | 12 | 25 dp |
+
+Cela permet d'adapter la grille aux différentes difficultés et dimensions de la fenêtre.
+
+## La construction de la grille
+
+```kotlin
+for (ligne in partie.grille.lignes.indices) {
+    Row {
+        for (colonne in partie.grille.lignes.indices) {
+            val case = CaseGrille(ligne, colonne)
+            ...
+        }
+    }
+}
+```
+
+Deux boucles imbriquées permettent de parcourir toutes les cases de la grille.
+
+- La première boucle parcourt les lignes.
+- La deuxième boucle parcourt les colonnes.
+- `indices` récupère les indices valides de la liste.
+- `Row` affiche les cases horizontalement.
+- `Column` affiche les lignes verticalement.
+
+Chaque case est représentée par un composant Box.
+
+## La coloration des cases
+
+```kotlin
+val couleur = when {
+    case == premiereCase -> Jaune
+    case in casesTrouvees -> Color(0xFFB7E4B2)
+    else -> Color(0xFFF0EFF8)
+}
+```
+
+L'instruction when permet de déterminer la couleur d'une case selon son état.
+
+| Couleur | Signification |
+|---|---|
+| Jaune | Première lettre sélectionnée |
+| Vert | Lettre appartenant à un mot trouvé |
+| Gris clair | Lettre non sélectionnée |
+
+Lorsque l'état du jeu change, Compose peut actualiser automatiquement les couleurs.
+
+## La gestion des clics – Partie la plus importante
+
+```kotlin
+.clickable {
+    val debut = premiereCase
+
+    if (debut == null) {
+        premiereCase = case
+        message = ""
+    } else {
+        premiereCase = null
+
+        val resultat = partie.selectionner(debut, case)
+
+        if (resultat === partie) {
+            message = "Mot incorrect ou déjà trouvé."
+        } else {
+            message = "Bien joué !"
+            onPartieChange(resultat)
+
+            if (resultat.victoire)
+                onVictoire()
+        }
+    }
+}
+```
+
+Cette partie permet de gérer les deux clics nécessaires pour sélectionner un mot.
+
+### Premier clic
+
+```kotlin
+premiereCase = case
+message = ""
+```
+
+Le programme mémorise la première lettre sélectionnée et efface l'ancien message.
+
+### Deuxième clic
+
+```kotlin
+val resultat = partie.selectionner(debut, case)
+```
+
+Le programme appelle la fonction selectionner() du fichier MotsCaches.kt.
+
+Cette fonction vérifie si les deux cases sélectionnées forment un mot recherché.
+
+### Vérification du résultat
+
+```kotlin
+if (resultat === partie)
+```
+
+En Kotlin, il existe une différence entre les opérateurs == et ===.
+
+- `==` compare les valeurs des objets.
+- `===` vérifie s'il s'agit exactement de la même instance.
+
+Dans notre jeu, selectionner() retourne la même instance lorsque le mot est incorrect ou déjà trouvé.
+
+Lorsqu'un nouveau mot est trouvé, elle retourne une nouvelle instance grâce à copy().
+
+L'opérateur === permet donc de distinguer ces deux situations.
+
+### Mise à jour de la partie
+
+```kotlin
+onPartieChange(resultat)
+```
+
+Cette fonction transmet la nouvelle partie au Main.
+
+Le Main met à jour son état observable, ce qui permet à Compose d'actualiser la grille et de colorer les lettres trouvées.
+
+### Vérification de la victoire
+
+```kotlin
+if (resultat.victoire)
+    onVictoire()
+```
+
+Lorsque tous les mots sont trouvés, le programme appelle le callback onVictoire().
+
+Le Main peut alors arrêter la sonnerie et fermer la fenêtre du jeu.
+
+## L'affichage des lettres
+
+```kotlin
+Text(
+    partie.grille.lignes[ligne][colonne].toString(),
+    fontWeight = FontWeight.Bold,
+    fontSize = (tailleCase.value * 0.45f).sp
+)
+```
+
+Cette instruction récupère la lettre correspondant à la ligne et à la colonne actuelles.
+
+La taille du texte est calculée en fonction de la taille de la case.
+
+Le coefficient 0.45 permet d'adapter la taille des lettres lorsque les cases deviennent plus petites.
+
+## L'affichage de la progression
+
+```kotlin
+Text(
+    "Mots trouvés : ${partie.motsTrouves.size}/${partie.grille.mots.size}"
+)
+```
+
+Cette instruction affiche le nombre de mots trouvés par rapport au nombre total de mots recherchés.
+
+Par exemple :
+
+```text
+Mots trouvés : 2/5
+```
+
+## L'affichage des mots recherchés
+
+```kotlin
+Text(
+    partie.grille.mots.joinToString("  •  ") {
+        if (it in partie.motsTrouves)
+            "✓ $it"
+        else
+            it
+    }
+)
+```
+
+La fonction joinToString() permet de réunir les mots dans une chaîne de caractères en les séparant par des points.
+
+Si un mot est déjà trouvé, le programme ajoute le symbole ✓ devant celui-ci.
+
+Par exemple :
+
+```text
+✓ CHAT • LION • ✓ TIGRE
+```
+
+## L'affichage des messages
+
+```kotlin
+if (message.isNotEmpty())
+    Text(message, fontSize = 13.sp)
+```
+
+Le message est affiché uniquement lorsqu'il n'est pas vide.
+
+Il permet d'informer le joueur si sa sélection est correcte ou incorrecte.
+
+## Notions importantes
+
+| Notion | Rôle |
+|---|---|
+| Dialog | Afficher la fenêtre du jeu |
+| BoxWithConstraints | Connaître l'espace disponible |
+| minOf() | Adapter la taille des cases |
+| flatten() | Rassembler plusieurs listes |
+| toSet() | Supprimer les doublons |
+| when | Déterminer la couleur des cases |
+| clickable | Gérer les clics |
+| === | Comparer les références des objets |
+| Callback | Communiquer avec le Main |
+| Recomposition | Actualiser l'interface |
+
+## Résumé pour la soutenance
+
+Ce fichier permet d'afficher l'interface graphique du jeu de mots cachés lorsque l'alarme se déclenche.
+
+Nous utilisons BoxWithConstraints pour adapter automatiquement la taille de la grille à l'espace disponible.
+
+Le joueur sélectionne la première et la dernière lettre d'un mot. Le programme transmet ensuite ces coordonnées à la fonction selectionner() du fichier MotsCaches.
+
+Si le mot est valide, la partie est mise à jour et les lettres trouvées deviennent vertes grâce à la recomposition de Compose.
+
+Lorsque tous les mots sont trouvés, le callback onVictoire permet de signaler la victoire au Main, qui arrête la sonnerie.
